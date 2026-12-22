@@ -1,3 +1,19 @@
+// Single words, for Quick Draw only: easy to type against the clock.
+const WORDS = {
+  label: 'Quick words',
+  blurb: 'One word, fast to guess',
+  items: [
+    'apple', 'anchor', 'balloon', 'banana', 'beach', 'bicycle', 'bridge', 'broom', 'butterfly', 'cactus',
+    'camera', 'candle', 'carrot', 'castle', 'cloud', 'compass', 'crab', 'crown', 'dinosaur', 'dolphin',
+    'dragon', 'drum', 'elephant', 'envelope', 'feather', 'fireworks', 'flamingo', 'ghost', 'giraffe', 'glasses',
+    'guitar', 'hammer', 'helicopter', 'igloo', 'island', 'jellyfish', 'kangaroo', 'kite', 'ladder', 'lighthouse',
+    'lightning', 'mermaid', 'moustache', 'mushroom', 'octopus', 'owl', 'parachute', 'peacock', 'penguin', 'piano',
+    'pineapple', 'pirate', 'pizza', 'rainbow', 'robot', 'rocket', 'sandwich', 'scissors', 'skateboard', 'snail',
+    'snowman', 'spider', 'submarine', 'sunflower', 'telescope', 'tornado', 'treasure', 'umbrella', 'unicorn', 'vampire',
+    'volcano', 'waterfall', 'whale', 'windmill', 'witch', 'zebra',
+  ],
+}
+
 export const PACKS = {
   classic: {
     label: 'Classic',
@@ -45,8 +61,10 @@ PACKS.mixed = {
   items: [...PACKS.classic.items, ...PACKS.couples.items, ...PACKS.silly.items],
 }
 
+export const RACE_PACKS = { words: WORDS, ...PACKS }
+
 export function deal(pack, n = 3, avoid = []) {
-  const pool = (PACKS[pack] || PACKS.classic).items.filter((p) => !avoid.includes(p))
+  const pool = (RACE_PACKS[pack] || PACKS.classic).items.filter((p) => !avoid.includes(p))
   const out = []
   const copy = [...pool]
   while (out.length < n && copy.length) out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0])

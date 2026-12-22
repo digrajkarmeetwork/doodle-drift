@@ -253,7 +253,34 @@ p { margin: 0 0 12px; }
 .drift-line { margin-top: 18px; color: var(--ink-soft); }
 .drift-line .hand { color: var(--ink); font-size: 22px; }
 
+/* quick draw */
+.room.race { max-width: none; }
+.race-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+.race-grid .center-panel { width: 100%; }
+.race-side .panel { padding: 16px; }
+.center { text-align: center; }
+.sketch-canvas.is-view { cursor: default; touch-action: auto; margin-bottom: 14px; }
+.blanks { font-weight: 800; font-size: clamp(22px, 5vw, 32px); letter-spacing: .22em; line-height: 1.2; margin: 0; white-space: pre-wrap; }
+.race-guess { display: flex; gap: 10px; }
+.close-note { min-height: 1.5em; margin: 6px 0; font-weight: 600; color: var(--danger); }
+.guess-log { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
+.guess-log li { padding: 4px 10px; border-radius: 4px; }
+.guess-log li:nth-child(odd) { background: var(--paper); }
+.guess-log li.is-correct { background: var(--mint); color: #0B2B26; font-weight: 600; }
+.turn-result { margin-bottom: 14px; }
+.turn-result ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.scores { list-style: none; margin: 0; padding: 0; }
+.scores li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 4px; }
+.scores li.is-correct { background: var(--mint); color: #0B2B26; }
+.scores li.is-away, .lobby-players .is-away { opacity: .5; }
+.score-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.score-tag { flex: 1; font-size: 13px; }
+.scores.is-final { max-width: 360px; margin: 0 auto; text-align: left; font-size: 20px; }
+.lobby-players { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0; margin: 20px 0 0; }
+.lobby-players li { border: 2px solid var(--ink); border-radius: 999px; padding: 3px 14px; font-weight: 600; }
+
 @media (max-width: 760px) {
+  .race-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .home { grid-template-columns: 1fr; }
   .start-panel, .how, .hero { grid-column: 1; grid-row: auto; }
   .chains-grid { grid-template-columns: 1fr; }

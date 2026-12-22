@@ -3,6 +3,8 @@ import { api, seats } from './api.js'
 import { PACKS, deal } from './prompts.js'
 import Sketchpad from './Sketchpad.jsx'
 import Reveal from './Reveal.jsx'
+import Race from './Race.jsx'
+import { Countdown, JoinForm, shareLink, useCountdown } from './shared.jsx'
 
 function useRoute() {
   const [path, setPath] = useState(window.location.pathname)
@@ -17,7 +19,8 @@ function useRoute() {
 
 export default function App() {
   const [path, go] = useRoute()
-  const m = path.match(/^\/r\/([A-Za-z0-9]{5})\/?$/)
+  const m = path.match(/^\/(r|q)\/([A-Za-z0-9]{5})\/?$/)
+  const code = m && m[2].toUpperCase()
   return (
     <div className="shell">
       <header className="masthead">
@@ -25,14 +28,20 @@ export default function App() {
           <span className="wordmark-d">Doodle</span> <span className="wordmark-drift">Drift</span>
         </a>
       </header>
-      {m ? <Room code={m[1].toUpperCase()} go={go} /> : <Home go={go} />}
+      {!m ? <Home go={go} /> : m[1] === 'q' ? <Race key={code} code={code} go={go} /> : <Room key={code} code={code} go={go} />}
     </div>
   )
 }
 
 /* ---------------- Home ---------------- */
 
+const MODES = {
+  race: { label: 'Quick Draw', blurb: '2 to 8 players. One draws, everyone races to guess.' },
+  drift: { label: 'Drift', blurb: 'Just two. Draw and guess until the phrase drifts.' },
+}
+
 function Home({ go }) {
+  const [mode, setMode] = useState('race')
   const [name, setName] = useState(seats.name())
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -44,24 +53,29 @@ function Home({ go }) {
     setBusy(true); setErr('')
     try {
       seats.setName(name.trim())
-      const s = await api.createRoom(name.trim())
+      const s = await (mode === 'race' ? api.raceCreate : api.createRoom)(name.trim())
       seats.set(s.code, s)
-      go(`/r/${s.code}`)
+      go(`/${mode === 'race' ? 'q' : 'r'}/${s.code}`)
     } catch (e2) { setErr(e2.message) } finally { setBusy(false) }
   }
-  function join(e) {
+  async function join(e) {
     e.preventDefault()
     const c = code.trim().toUpperCase()
     if (!/^[A-Z0-9]{5}$/.test(c)) return setErr('Game codes are 5 letters or numbers.')
     if (name.trim()) seats.setName(name.trim())
-    go(`/r/${c}`)
+    setBusy(true); setErr('')
+    try {
+      const found = await api.roomMode(c)
+      if (!found) return setErr(`No game with code ${c}.`)
+      go(`/${found === 'race' ? 'q' : 'r'}/${c}`)
+    } catch (e2) { setErr(e2.message) } finally { setBusy(false) }
   }
 
   return (
     <main className="home">
       <section className="hero">
         <h1 className="hero-title">Draw it.<br />Guess it.<br />Watch it drift.</h1>
-        <p className="hero-sub">A drawing game for two. You each start a phrase, then take turns drawing and guessing until it comes back around, usually as something completely different.</p>
+        <p className="hero-sub">Race your friends to guess what’s being drawn, or pair up and see how far a phrase drifts as you draw and guess it back and forth.</p>
       </section>
 
       <section className="panel start-panel">
@@ -70,9 +84,17 @@ function Home({ go }) {
             <span>Your name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="e.g. Meet" autoComplete="nickname" />
           </label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Starting…' : 'Start a game'}</button>
+          <div className="packs" role="group" aria-label="Game mode">
+            {Object.entries(MODES).map(([k, x]) => (
+              <button key={k} type="button" className={'pack' + (mode === k ? ' is-on' : '')} aria-pressed={mode === k} onClick={() => setMode(k)}>
+                <span className="pack-name">{x.label}</span>
+                <span className="pack-blurb">{x.blurb}</span>
+              </button>
+            ))}
+          </div>
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'One moment…' : `Start ${MODES[mode].label}`}</button>
         </form>
-        <div className="or"><span>or join your partner</span></div>
+        <div className="or"><span>or join a game</span></div>
         <form onSubmit={join} className="join-row">
           <input
             className="code-input"
@@ -83,19 +105,32 @@ function Home({ go }) {
             aria-label="Game code"
             autoCapitalize="characters"
           />
-          <button className="btn">Join</button>
+          <button className="btn" disabled={busy}>Join</button>
         </form>
         {err && <p className="error" role="alert">{err}</p>}
       </section>
 
       <section className="how">
-        <h2>How a game goes</h2>
-        <ol>
-          <li><strong>Pick a phrase.</strong> You each choose one secretly. Try the “Us two” pack for date-night prompts.</li>
-          <li><strong>Draw, then guess.</strong> You both draw at the same time, then guess each other’s drawing. Your guess becomes their next thing to draw.</li>
-          <li><strong>Watch the drift.</strong> Replay both chains side by side. You score together for every guess that stays on track.</li>
-        </ol>
-        <p className="how-note">Play in the same room or miles apart. Your game is saved, so you can also take turns whenever you have a minute.</p>
+        <h2>How {MODES[mode].label} goes</h2>
+        {mode === 'race' ? (
+          <>
+            <ol>
+              <li><strong>Take turns drawing.</strong> Pick one of three words, or write your own. Everyone watches you draw it.</li>
+              <li><strong>Guess fast.</strong> Guess as often as you like. A right answer is worth up to 500 points, and less with every second.</li>
+              <li><strong>Draw well.</strong> The artist gets 50 points for each person who works it out.</li>
+            </ol>
+            <p className="how-note">Everyone plays at the same time, each on their own phone or computer.</p>
+          </>
+        ) : (
+          <>
+            <ol>
+              <li><strong>Pick a phrase.</strong> You each choose one secretly. Try the “Us two” pack for date-night prompts.</li>
+              <li><strong>Draw, then guess.</strong> You both draw at the same time, then guess each other’s drawing. Your guess becomes their next thing to draw.</li>
+              <li><strong>Watch the drift.</strong> Replay both chains side by side. You score together for every guess that stays on track.</li>
+            </ol>
+            <p className="how-note">Play in the same room or miles apart. Your game is saved, so you can also take turns whenever you have a minute.</p>
+          </>
+        )}
       </section>
     </main>
   )
@@ -159,7 +194,7 @@ function Room({ code, go }) {
       </main>
     )
   }
-  if (!seat) return <JoinForm code={code} onJoined={(s) => { seats.set(code, s); setSeat(s) }} go={go} />
+  if (!seat) return <JoinForm code={code} join={api.joinRoom} onJoined={(s) => { seats.set(code, s); setSeat(s) }} go={go} />
   if (!state) return <main className="panel center-panel"><p className="muted">Opening game {code}…</p></main>
 
   return (
@@ -171,36 +206,6 @@ function Room({ code, go }) {
       {state.phase === 'draw' && <DrawPhase key={`d${state.game_no}-${state.round}`} state={state} seat={seat} act={act} offset={offset} />}
       {state.phase === 'guess' && <GuessPhase key={`g${state.game_no}-${state.round}`} state={state} seat={seat} act={act} offset={offset} />}
       {state.phase === 'reveal' && <Reveal key={`r${state.game_no}`} state={state} seat={seat} act={act} PlayAgain={PlayAgain} />}
-    </main>
-  )
-}
-
-function JoinForm({ code, onJoined, go }) {
-  const [name, setName] = useState(seats.name())
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  async function submit(e) {
-    e.preventDefault()
-    if (!name.trim()) return setErr('Enter your name to join.')
-    setBusy(true); setErr('')
-    try {
-      seats.setName(name.trim())
-      onJoined(await api.joinRoom(code, name.trim()))
-    } catch (e2) { setErr(e2.message) } finally { setBusy(false) }
-  }
-  return (
-    <main className="panel center-panel">
-      <p className="muted">You’re invited to game</p>
-      <p className="big-code">{code}</p>
-      <form onSubmit={submit} className="stack">
-        <label className="field">
-          <span>Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} autoFocus autoComplete="nickname" />
-        </label>
-        <button className="btn btn-primary" disabled={busy}>{busy ? 'Joining…' : 'Join game'}</button>
-      </form>
-      {err && <p className="error" role="alert">{err}</p>}
-      {err && /two players/.test(err) && <button className="btn btn-ghost" onClick={() => go('/')}>Start your own game</button>}
     </main>
   )
 }
@@ -242,11 +247,7 @@ function Lobby({ state, seat, act }) {
   const link = `${window.location.origin}/r/${state.code}`
 
   async function share() {
-    const text = `Play Doodle Drift with me! Code ${state.code}`
-    if (navigator.share) {
-      try { await navigator.share({ title: 'Doodle Drift', text, url: link }); return } catch { /* fall through */ }
-    }
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {}
+    if (await shareLink(link, `Play Doodle Drift with me! Code ${state.code}`)) { setCopied(true); setTimeout(() => setCopied(false), 1800) }
   }
 
   return (
@@ -375,26 +376,6 @@ function PromptPhase({ state, seat, act }) {
       </form>
     </section>
   )
-}
-
-/* ---------------- Timer ---------------- */
-
-function useCountdown(deadline, offset) {
-  const [left, setLeft] = useState(null)
-  useEffect(() => {
-    if (!deadline) { setLeft(null); return }
-    const end = new Date(deadline).getTime()
-    const tick = () => setLeft(Math.max(0, Math.ceil((end - (Date.now() + offset.current)) / 1000)))
-    tick()
-    const id = setInterval(tick, 250)
-    return () => clearInterval(id)
-  }, [deadline, offset])
-  return left
-}
-
-function Countdown({ left }) {
-  if (left == null) return null
-  return <span className={'countdown' + (left <= 10 ? ' is-low' : '')} aria-live={left <= 10 ? 'polite' : 'off'}>{left}s</span>
 }
 
 /* ---------------- Draw ---------------- */

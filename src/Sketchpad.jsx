@@ -12,45 +12,50 @@ export const INKS = [
 ]
 const SIZES = [4, 10, 24]
 
-const Sketchpad = forwardRef(function Sketchpad({ disabled }, ref) {
+function paintStroke(c, s) {
+  c.strokeStyle = s.color
+  c.fillStyle = s.color
+  c.lineWidth = s.size
+  c.lineCap = 'round'
+  c.lineJoin = 'round'
+  const p = s.points
+  if (p.length === 1) {
+    c.beginPath(); c.arc(p[0][0], p[0][1], s.size / 2, 0, Math.PI * 2); c.fill(); return
+  }
+  c.beginPath()
+  c.moveTo(p[0][0], p[0][1])
+  for (let i = 1; i < p.length - 1; i++) {
+    const mx = (p[i][0] + p[i + 1][0]) / 2
+    const my = (p[i][1] + p[i + 1][1]) / 2
+    c.quadraticCurveTo(p[i][0], p[i][1], mx, my)
+  }
+  const last = p[p.length - 1]
+  c.lineTo(last[0], last[1])
+  c.stroke()
+}
+
+export function paintAll(c, strokes) {
+  c.fillStyle = '#FFFFFF'
+  c.fillRect(0, 0, W, H)
+  for (const s of strokes) paintStroke(c, s)
+}
+
+// onStrokes, when given, is called with every stroke so far each time the drawing changes.
+const Sketchpad = forwardRef(function Sketchpad({ disabled, initial, onStrokes }, ref) {
   const canvasRef = useRef(null)
-  const strokes = useRef([])
+  const strokes = useRef(initial || [])
   const current = useRef(null)
   const [color, setColor] = useState(INKS[0].value)
   const [size, setSize] = useState(SIZES[1])
   const [eraser, setEraser] = useState(false)
-  const [count, setCount] = useState(0)
+  const [count, setCount] = useState(strokes.current.length)
 
   const ctx = () => canvasRef.current.getContext('2d')
 
-  function paintStroke(c, s) {
-    c.strokeStyle = s.color
-    c.fillStyle = s.color
-    c.lineWidth = s.size
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    const p = s.points
-    if (p.length === 1) {
-      c.beginPath(); c.arc(p[0][0], p[0][1], s.size / 2, 0, Math.PI * 2); c.fill(); return
-    }
-    c.beginPath()
-    c.moveTo(p[0][0], p[0][1])
-    for (let i = 1; i < p.length - 1; i++) {
-      const mx = (p[i][0] + p[i + 1][0]) / 2
-      const my = (p[i][1] + p[i + 1][1]) / 2
-      c.quadraticCurveTo(p[i][0], p[i][1], mx, my)
-    }
-    const last = p[p.length - 1]
-    c.lineTo(last[0], last[1])
-    c.stroke()
-  }
-
   function redraw() {
-    const c = ctx()
-    c.fillStyle = '#FFFFFF'
-    c.fillRect(0, 0, W, H)
-    for (const s of strokes.current) paintStroke(c, s)
-    if (current.current) paintStroke(c, current.current)
+    const all = current.current ? [...strokes.current, current.current] : strokes.current
+    paintAll(ctx(), all)
+    if (onStrokes) onStrokes(all)
   }
 
   useEffect(() => { redraw() }, [])
